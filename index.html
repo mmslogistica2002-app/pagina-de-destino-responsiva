@@ -1872,19 +1872,21 @@ function gerarPdfReembolsos(){
 .pill.status-aguardando{background:#fff0ef!important;color:#9b342e!important;border:1px solid #e6a5a0!important}
 .pill.status-confirmado{background:#e2f6eb!important;color:#116b40!important;border:1px solid #a9dfbf!important}
 
-/* Layout corrigido dos cartões da programação: cada informação em sua linha */
+/* Layout refinado da programação: título e status na mesma linha; detalhes empilhados */
 .prog-compact-card>summary{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;padding:18px 20px!important}
 .prog-compact-text{display:block!important;flex:none!important;width:100%;min-width:0;line-height:1.5}
-.prog-card-head{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:9px}
-.prog-card-main-title{font-size:17px;font-weight:850;font-style:italic;text-decoration:underline;letter-spacing:.01em;overflow-wrap:anywhere}
-.prog-card-details{display:flex;flex-direction:column;align-items:flex-start;gap:7px}
-.prog-card-date,.prog-card-route,.prog-card-preposto{display:block;width:100%;font-size:13px;line-height:1.5}
-.prog-card-route{font-size:14px;font-weight:500}
-.prog-card-preposto{font-size:12px;color:var(--muted)}
-.prog-card-preposto b{display:block;color:var(--text);font-size:13px;padding-left:5px}
+.prog-card-head{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:16px;margin-bottom:10px}
+.prog-card-main-title{font-size:20px!important;font-weight:900!important;font-style:normal!important;text-decoration:none!important;letter-spacing:.015em;overflow-wrap:anywhere;line-height:1.3}
+.prog-compact-badges{display:inline-flex!important;align-items:center;gap:9px!important;flex-wrap:wrap;margin-left:4px}
+.prog-card-details{display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.prog-card-date,.prog-card-route,.prog-card-preposto{display:block;width:100%;font-size:13px;line-height:1.55}
+.prog-card-date{margin-top:1px}
+.prog-card-route{font-size:14px;font-weight:550;margin-top:2px}
+.prog-card-preposto{font-size:13px;color:var(--text);margin-top:2px}
+.prog-card-preposto b{display:inline!important;color:var(--text);font-size:13px;font-weight:750;padding-left:4px}
 .prog-compact-card>summary::after{grid-column:2;grid-row:1;align-self:center}
-.prog-order-controls,.prog-copy-btn{grid-column:2;grid-row:1;align-self:end}
-@media(max-width:700px){.prog-compact-card>summary{grid-template-columns:minmax(0,1fr)!important;align-items:start}.prog-order-controls,.prog-copy-btn,.prog-compact-card>summary::after{grid-column:1;grid-row:auto;justify-self:end}.prog-card-head{align-items:flex-start}}
+.prog-order-controls,.prog-copy-btn{grid-column:2;grid-row:1;align-self:center}
+@media(max-width:700px){.prog-compact-card>summary{grid-template-columns:minmax(0,1fr)!important;align-items:start}.prog-order-controls,.prog-copy-btn,.prog-compact-card>summary::after{grid-column:1;grid-row:auto;justify-self:end}.prog-card-head{align-items:center;gap:10px}.prog-card-main-title{font-size:18px!important}}
 </style></head><body><header><h1>MMS SUPORTE LOGÍSTICA</h1><p>Controle de reembolsos e pagamentos</p><p>Filtro: ${esc(modo==='Todos'?'Todos os registros':modo)} · Gerado em ${esc(new Date().toLocaleString('pt-BR'))}</p></header><div class="total">TOTAL GERAL: ${esc(fmtValorReembolso(total))}</div>${linhas}<p class="note">Relatório gerado pelo MMS Central Operacional. Solicitações sem valor cadastrado não são incluídas no total.</p><script>window.onload=()=>window.print()<\/script></body></html>`;
  if(window.NativeMMS&&typeof NativeMMS.printHtml==='function'){NativeMMS.printHtml(html);return}
  const w=window.open('','_blank');if(!w)return alert('Permita a abertura de janelas para gerar o PDF. Na impressão, escolha “Salvar como PDF” e depois compartilhe o arquivo.');w.document.open();w.document.write(html);w.document.close();
