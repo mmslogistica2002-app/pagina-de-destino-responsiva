@@ -362,6 +362,7 @@ async function enterMmsWithAuthUser(authUser){
   state.user=profile;
   if(profile.status!=='approved'){renderMmsAccessStatus(profile);return false;}
   await carregarProgramacoesSupabase();
+  try{await carregarEscalasSupabase()}catch(e){console.warn('Escalas (Supabase):',e)}
   abrirPendenciasOuInicio();return true;
  }catch(err){
   root.innerHTML=`<div class="auth-wrap"><div class="auth"><img class="auth-logo" src="${logo()}"><h1>Não foi possível carregar seu perfil</h1><p class="muted">${esc(err.message||'Erro ao consultar seu cadastro.')}</p><button class="btn primary" onclick="refreshMmsProfile()">Tentar novamente</button><button class="btn secondary" onclick="logout()">Sair</button></div></div>`;
@@ -585,7 +586,48 @@ async function init(){
 /* ===== PLANTONISTAS ===== */
 const EMPRESAS_PLANT=[{id:'technipfmc',nome:'TechnipFMC',ico:'🛢️'},{id:'dof',nome:'DOF',ico:'🚢'},{id:'constellation',nome:'Constellation',ico:'⭐'},{id:'granenergia',nome:'GranEnergia',ico:'⚡'},{id:'subsea7',nome:'Subsea 7',ico:'🌊'}];
 let zoomLevel=1;
-function getEscalas(){return db().plantonistas||{}}
+/* ===== ESCALAS NO SUPABASE (tabela mms_escalas): aparecem em qualquer aparelho ===== */
+let mmsEscalasCache=null;
+function mmsEscalaParaLinha(tipo,chave,e){return {id:tipo+':'+chave,tipo,chave,img:e.img,de:e.de||null,ate:e.ate||null,atualizado_em:e.updated||new Date().toISOString(),atualizado_por:e.by||null}}
+function mmsLinhaParaEscala(r){return {img:r.img,de:r.de||'',ate:r.ate||'',updated:r.atualizado_em,by:r.atualizado_por||''}}
+async function mmsSalvarEscalaSupabase(tipo,chave,e){
+ try{
+  if(!mmsSupabase||!state.user?.id)throw new Error('Sessão ou conexão Supabase indisponível.');
+  const {error}=await mmsSupabase.from('mms_escalas').upsert(mmsEscalaParaLinha(tipo,chave,e),{onConflict:'id'});
+  if(error)throw error;
+  return {ok:true};
+ }catch(err){return {ok:false,erro:err.message||String(err)}}
+}
+async function mmsExcluirEscalaSupabase(tipo,chave){
+ try{
+  if(!mmsSupabase||!state.user?.id)throw new Error('Sessão ou conexão Supabase indisponível.');
+  const {error}=await mmsSupabase.from('mms_escalas').delete().eq('id',tipo+':'+chave);
+  if(error)throw error;
+  return {ok:true};
+ }catch(err){return {ok:false,erro:err.message||String(err)}}
+}
+async function carregarEscalasSupabase(){
+ if(!mmsSupabase||!state.user?.id)return;
+ const {data,error}=await mmsSupabase.from('mms_escalas').select('*');
+ if(error)throw error;
+ const cache={equipe:{},plantonista:{}};
+ (data||[]).forEach(r=>{if(cache[r.tipo])cache[r.tipo][r.chave]=mmsLinhaParaEscala(r)});
+ const d=db(),subir=[];
+ /* Coordenador: escalas que existem só neste aparelho são enviadas ao Supabase (migração) */
+ if(isCoordinator()){
+  [['equipe','escalasEquipes'],['plantonista','plantonistas']].forEach(([tipo,campo])=>{
+   Object.entries(d[campo]||{}).forEach(([chave,loc])=>{
+    if(!loc||!loc.img)return;
+    const rem=cache[tipo][chave];
+    if(!rem||new Date(loc.updated||0)>new Date(rem.updated||0)){cache[tipo][chave]=loc;subir.push([tipo,chave,loc])}
+   });
+  });
+ }
+ mmsEscalasCache=cache;
+ try{d.escalasEquipes=cache.equipe;d.plantonistas=cache.plantonista;saveDB(d)}catch(e){}
+ for(const [tipo,chave,loc] of subir){const r=await mmsSalvarEscalaSupabase(tipo,chave,loc);if(!r.ok)console.warn('Escala não enviada ao Supabase:',r.erro)}
+}
+function getEscalas(){return mmsEscalasCache?mmsEscalasCache.plantonista:(db().plantonistas||{})}
 function fmtData(s){if(!s)return '';let [y,m,d]=s.split('-');return d+'/'+m+'/'+y}
 function hojeISO(){let n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')}
 function plantonistas(){state.page='plantonistas';let escalas=getEscalas();
@@ -600,16 +642,20 @@ function compressImage(file,maxDim=1600,quality=.85){return fileAsDataURL(file).
 async function publicarEscala(ev,id){ev.preventDefault();
  if(!isCoordinator())return alert('Somente o coordenador MMS pode publicar escalas.');
  let f=document.getElementById('plFile').files[0],de=document.getElementById('plDe').value,ate=document.getElementById('plAte').value;
- let d=db();d.plantonistas=d.plantonistas||{};let atual=d.plantonistas[id];
+ let d=db();d.plantonistas=d.plantonistas||{};let atual=getEscalas()[id];
  if(!f&&!atual)return alert('Selecione uma imagem JPG ou PNG.');
  if(f&&!/^image\/(jpeg|png)$/.test(f.type))return alert('Envie uma imagem JPG ou PNG.');
  if(ate<de)return alert('A data final não pode ser anterior à data inicial.');
  let img=atual?atual.img:null;
  if(f){try{img=await compressImage(f)}catch(err){return alert('Não foi possível ler a imagem selecionada.')}}
- d.plantonistas[id]={img,de,ate,updated:new Date().toISOString(),by:state.user.name};
- try{saveDB(d)}catch(err){return alert('Não foi possível salvar: o armazenamento do navegador está cheio. Tente uma imagem menor.')}
+ const reg={img,de,ate,updated:new Date().toISOString(),by:state.user.name};
+ const rs=await mmsSalvarEscalaSupabase('plantonista',id,reg);
+ if(mmsEscalasCache)mmsEscalasCache.plantonista[id]=reg;
+ d.plantonistas[id]=reg;
+ try{saveDB(d)}catch(err){if(!rs.ok)return alert('Não foi possível salvar: o armazenamento do navegador está cheio. Tente uma imagem menor.')}
+ if(!rs.ok)alert('A escala foi salva apenas neste aparelho, pois não foi possível enviá-la ao Supabase: '+rs.erro);
  plantonistaEmpresa(id)}
-function excluirEscala(id){if(!isCoordinator())return alert('Somente o coordenador MMS pode excluir escalas.');if(!confirm('Excluir a escala desta empresa?'))return;let d=db();if(d.plantonistas){delete d.plantonistas[id];saveDB(d)}plantonistaEmpresa(id)}
+async function excluirEscala(id){if(!isCoordinator())return alert('Somente o coordenador MMS pode excluir escalas.');if(!confirm('Excluir a escala desta empresa?'))return;const rs=await mmsExcluirEscalaSupabase('plantonista',id);if(!rs.ok)return alert('Não foi possível excluir a escala no Supabase: '+rs.erro);if(mmsEscalasCache)delete mmsEscalasCache.plantonista[id];let d=db();if(d.plantonistas){delete d.plantonistas[id];try{saveDB(d)}catch(e){}}plantonistaEmpresa(id)}
 function zoomEscala(id){let s=getEscalas()[id];if(!s)return;zoomLevel=1;closeZoom();let o=document.createElement('div');o.id='plZoom';o.className='pl-zoom';o.innerHTML=`<div class="pl-zoom-bar"><button class="btn secondary small" onclick="zoomStep(-.25)">−</button><button class="btn secondary small" onclick="zoomStep(.25)">+</button><button class="btn primary small" onclick="closeZoom()">Fechar ✕</button></div><div class="pl-zoom-body"><img id="plZoomImg" src="${s.img}" alt="Escala ampliada"></div>`;document.body.appendChild(o)}
 function zoomStep(d){zoomLevel=Math.min(4,Math.max(.5,zoomLevel+d));let i=document.getElementById('plZoomImg');if(i)i.style.width=(zoomLevel*100)+'%'}
 function closeZoom(){let o=document.getElementById('plZoom');if(o)o.remove()}
@@ -623,7 +669,7 @@ const ESCALAS_EQUIPES_LOCAIS=[
  {id:'marica',nome:'Maricá',ico:'🌴'},
  {id:'cabo-frio',nome:'Cabo Frio',ico:'🏖️'}
 ];
-function getEscalasEquipes(){return db().escalasEquipes||{}}
+function getEscalasEquipes(){return mmsEscalasCache?mmsEscalasCache.equipe:(db().escalasEquipes||{})}
 function escalasEquipes(){
  state.page='escalasEquipes';
  let escalas=getEscalasEquipes();
@@ -646,17 +692,21 @@ function escalaEquipeLocal(id){
 async function publicarEscalaEquipe(ev,id){
  ev.preventDefault();if(!isCoordinator())return alert('Somente o coordenador MMS pode publicar escalas das equipes.');
  let f=document.getElementById('eqFile').files[0],de=document.getElementById('eqDe').value,ate=document.getElementById('eqAte').value;
- let d=db();d.escalasEquipes=d.escalasEquipes||{};let atual=d.escalasEquipes[id];
+ let d=db();d.escalasEquipes=d.escalasEquipes||{};let atual=getEscalasEquipes()[id];
  if(!f&&!atual)return alert('Selecione uma imagem JPG ou PNG.');
  if(f&&!/^image\/(jpeg|png)$/.test(f.type))return alert('Envie uma imagem JPG ou PNG.');
  if(de&&ate&&ate<de)return alert('A data final não pode ser anterior à data inicial.');
  let img=atual?atual.img:null;
  if(f){try{img=await compressImage(f)}catch(err){return alert('Não foi possível ler a imagem selecionada.')}}
- d.escalasEquipes[id]={img,de,ate,updated:new Date().toISOString(),by:state.user.name};
- try{saveDB(d)}catch(err){return alert('Não foi possível salvar: o armazenamento do navegador está cheio. Tente uma imagem menor.');}
+ const reg={img,de,ate,updated:new Date().toISOString(),by:state.user.name};
+ const rs=await mmsSalvarEscalaSupabase('equipe',id,reg);
+ if(mmsEscalasCache)mmsEscalasCache.equipe[id]=reg;
+ d.escalasEquipes[id]=reg;
+ try{saveDB(d)}catch(err){if(!rs.ok)return alert('Não foi possível salvar: o armazenamento do navegador está cheio. Tente uma imagem menor.')}
+ if(!rs.ok)alert('A escala foi salva apenas neste aparelho, pois não foi possível enviá-la ao Supabase: '+rs.erro);
  escalaEquipeLocal(id);
 }
-function excluirEscalaEquipe(id){if(!isCoordinator())return alert('Somente o coordenador MMS pode excluir escalas.');if(!confirm('Excluir a escala desta localidade?'))return;let d=db();if(d.escalasEquipes){delete d.escalasEquipes[id];saveDB(d)}escalaEquipeLocal(id)}
+async function excluirEscalaEquipe(id){if(!isCoordinator())return alert('Somente o coordenador MMS pode excluir escalas.');if(!confirm('Excluir a escala desta localidade?'))return;const rs=await mmsExcluirEscalaSupabase('equipe',id);if(!rs.ok)return alert('Não foi possível excluir a escala no Supabase: '+rs.erro);if(mmsEscalasCache)delete mmsEscalasCache.equipe[id];let d=db();if(d.escalasEquipes){delete d.escalasEquipes[id];try{saveDB(d)}catch(e){}}escalaEquipeLocal(id)}
 function zoomEscalaEquipe(id){let s=getEscalasEquipes()[id];if(!s)return;zoomLevel=1;closeZoom();let local=ESCALAS_EQUIPES_LOCAIS.find(l=>l.id===id);let o=document.createElement('div');o.id='plZoom';o.className='pl-zoom';o.innerHTML=`<div class="pl-zoom-bar"><button class="btn secondary small" onclick="zoomStep(-.25)">−</button><button class="btn secondary small" onclick="zoomStep(.25)">+</button><button class="btn primary small" onclick="closeZoom()">Fechar ✕</button></div><div class="pl-zoom-body"><img id="plZoomImg" src="${s.img}" alt="Escala da equipe ${esc(local?.nome||'')}"></div>`;document.body.appendChild(o)}
 /* ===== FIM ESCALAS DAS EQUIPES ===== */
 
