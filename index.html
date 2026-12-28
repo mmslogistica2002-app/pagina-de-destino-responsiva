@@ -340,7 +340,7 @@ function btn(label,cls,action){return `<button class="btn ${cls}" onclick="${act
 function header(){let dark=document.body.classList.contains('dark-mode');return `<header class="topbar"><div class="brand"><img src="${logo()}" alt="MMS"><div><strong>CENTRAL OPERACIONAL</strong><small>SUPORTE À OPERAÇÃO OFFSHORE</small></div></div><div class="top-right"><span class="userlabel">${esc(state.user.name)}</span><span class="avatar">${initials(state.user.name)}</span><button class="btn outline small theme-toggle" id="themeToggle" onclick="toggleTheme()" title="${dark?'Ativar modo claro':'Ativar modo escuro'}" aria-label="${dark?'Ativar modo claro':'Ativar modo escuro'}">${dark?'☀️':'🌙'}</button><button class="btn outline small" onclick="logout()">Sair</button></div></header>`}
 function shell(content){applyTheme();root.innerHTML=`<div class="app">${header()}<main class="shell">${content}<div class="footer">MMS SUPORTE LOGÍSTICA · CENTRAL OPERACIONAL · VERSÃO DEMONSTRATIVA · PDF r10</div></main></div>`}
 function pageTitle(title,sub){return `<div class="page-title"><button class="back" onclick="voltar()">← Voltar</button><div><h1>${title}</h1><p>${sub}</p></div></div>`}
-function home(){state.page='home';let admin=isCoordinator();shell(`<section class="hero"><div class="eyebrow">MMS SUPORTE LOGÍSTICA</div><h1>Olá, ${esc(state.user.name.split(' ')[0])}.</h1><p>Central de ferramentas para apoiar a rotina dos prepostos na logística de pessoal offshore. Acesse os recursos operacionais em poucos toques.</p></section>${renderAvisosPagamentoSolicitacoes()}<div class="section-head"><div><h2>Ferramentas disponíveis</h2><p>Selecione o módulo que deseja utilizar.</p></div></div><div class="grid"><button class="tile" onclick="go('report')"><span class="arrow">↗</span><div class="ico">📋</div><h3>Gerador de relatórios</h3><p>Organize o atendimento, registre horários, ocorrências e informações de embarque e desembarque.</p></button><button class="tile" onclick="go('ocr')"><span class="arrow">↗</span><div class="ico">🔎</div><h3>Extrator de textos (OCR)</h3><p>Transforme prints e fotografias em texto editável para copiar e compartilhar.</p></button><button class="tile" onclick="go('plantonistas')"><span class="arrow">↗</span><div class="ico">🗓️</div><h3>Plantonistas</h3><p>Consulte a escala semanal dos plantonistas de cada empresa cliente.</p></button><button class="tile" onclick="go('escalasEquipes')"><span class="arrow">↗</span><div class="ico">👥</div><h3>Escalas das Equipes</h3><p>Consulte as escalas de trabalho por localidade.</p></button><button class="tile" onclick="go('programacao')"><span class="arrow">↗</span><div class="ico">🗂️</div><h3>Programação</h3><p>Organize atendimentos por região, atualize a operação e gere relatórios diários e mensais.</p></button>${admin?`<button class="tile" onclick="go('medicoes')"><span class="arrow">↗</span><div class="ico">📑</div><h3>Medições</h3><p>Gere medições mensais de embarcações e transporte a partir das programações confirmadas.</p></button>`:''}${(admin||isQualityViewer())?`<button class="tile" onclick="go('quality')"><span class="arrow">↗</span><div class="ico">📈</div><h3>MMS Quality</h3><p>Centralize avaliações dos clientes, acompanhe indicadores e identifique oportunidades de melhoria.</p></button>`:''}${admin?`<button class="tile" onclick="go('admin')"><span class="arrow">↗</span><div class="ico">👥</div><h3>Administração de usuários</h3><p>Acesso exclusivo ao coordenador MMS para aprovar usuários e gerenciar permissões.</p></button>`:''}<button class="tile" onclick="go('lembretes')"><span class="arrow">↗</span><div class="ico">🔔</div><h3>Lembretes</h3><p>Cadastre comunicados e acompanhe as confirmações de ciência da equipe.</p></button><button class="tile" onclick="go('solicitacoes')"><span class="arrow">↗</span><div class="ico">📝</div><h3>Solicitações</h3><p>Envie pedidos de reembolso ou ajuste de ponto e acompanhe o andamento.</p></button></div><div class="toolbar">${btn('Meu perfil','secondary',"go('profile')")}</div>`)}
+function home(){state.page='home';let admin=isCoordinator();shell(`<section class="hero"><div class="eyebrow">MMS SUPORTE LOGÍSTICA</div><h1>Olá, ${esc(state.user.name.split(' ')[0])}.</h1><p>Central de ferramentas para apoiar a rotina dos prepostos na logística de pessoal offshore. Acesse os recursos operacionais em poucos toques.</p></section>${renderAvisosPagamentoSolicitacoes()}<div class="section-head"><div><h2>Ferramentas disponíveis</h2><p>Selecione o módulo que deseja utilizar.</p></div></div><div class="grid"><button class="tile" onclick="go('report')"><span class="arrow">↗</span><div class="ico">📋</div><h3>Gerador de relatórios</h3><p>Organize o atendimento, registre horários, ocorrências e informações de embarque e desembarque.</p></button><button class="tile" onclick="go('ocr')"><span class="arrow">↗</span><div class="ico">🔎</div><h3>Extrator de textos (OCR)</h3><p>Transforme prints e fotografias em texto editável para copiar e compartilhar.</p></button><button class="tile" onclick="go('plantonistas')"><span class="arrow">↗</span><div class="ico">🗓️</div><h3>Plantonistas</h3><p>Consulte a escala semanal dos plantonistas de cada empresa cliente.</p></button><button class="tile" onclick="go('escalasEquipes')"><span class="arrow">↗</span><div class="ico">👥</div><h3>Escalas das Equipes</h3><p>Consulte as escalas de trabalho por localidade.</p></button><button class="tile" onclick="go('programacao')"><span class="arrow">↗</span><div class="ico">🗂️</div><h3>Programação</h3><p>Organize atendimentos por região, atualize a operação e gere relatórios diários e mensais.</p></button>${isProgramacaoEditor()?`<button class="tile" onclick="emailsComunicacao()"><span class="arrow">↗</span><div class="ico">✉️</div><h3>E-mails de comunicação</h3><p>Envie ao cliente o e-mail padrão com o preposto do atendimento de troca de turma.</p></button>`:''}${admin?`<button class="tile" onclick="go('medicoes')"><span class="arrow">↗</span><div class="ico">📑</div><h3>Medições</h3><p>Gere medições mensais de embarcações e transporte a partir das programações confirmadas.</p></button>`:''}${(admin||isQualityViewer())?`<button class="tile" onclick="go('quality')"><span class="arrow">↗</span><div class="ico">📈</div><h3>MMS Quality</h3><p>Centralize avaliações dos clientes, acompanhe indicadores e identifique oportunidades de melhoria.</p></button>`:''}${admin?`<button class="tile" onclick="go('admin')"><span class="arrow">↗</span><div class="ico">👥</div><h3>Administração de usuários</h3><p>Acesso exclusivo ao coordenador MMS para aprovar usuários e gerenciar permissões.</p></button>`:''}<button class="tile" onclick="go('lembretes')"><span class="arrow">↗</span><div class="ico">🔔</div><h3>Lembretes</h3><p>Cadastre comunicados e acompanhe as confirmações de ciência da equipe.</p></button><button class="tile" onclick="go('solicitacoes')"><span class="arrow">↗</span><div class="ico">📝</div><h3>Solicitações</h3><p>Envie pedidos de reembolso ou ajuste de ponto e acompanhe o andamento.</p></button></div><div class="toolbar">${btn('Meu perfil','secondary',"go('profile')")}</div>`)}
 function login(){
  root.innerHTML=`<div class="auth-wrap"><div class="auth"><img class="auth-logo" src="${logo()}"><h1>MMS Central Operacional</h1><p>Acesso exclusivo aos colaboradores autorizados</p><form onsubmit="doLogin(event)"><div class="field"><label>E-mail</label><input id="email" type="email" required autocomplete="username" placeholder="seu@empresa.com"></div><div class="field"><label>Senha</label><input id="password" type="password" required autocomplete="current-password" placeholder="Sua senha"></div><button class="btn primary" id="mmsLoginButton">Entrar</button></form><div class="auth-links"><span class="link" onclick="requestMmsPasswordReset()">Esqueci minha senha</span><br><br><span class="link" onclick="signup()">Solicitar cadastro</span><br><br><span class="muted">Acesso protegido pelo Supabase · somente usuários aprovados</span></div></div></div>`;
 }
@@ -1932,11 +1932,83 @@ function gerarPdfReembolsos(){
 }
 /* ===== FIM SOLICITAÇÕES ===== */
 
+/* ===== E-MAILS DE COMUNICAÇÃO: rascunho pronto no Outlook (assunto e corpo automáticos; destinatários manuais) ===== */
+const COM_CLIENTES=[{id:'CONSTELLATION',nome:'Constellation',ico:'⭐',desc:'E-mails de troca de turma por unidade.'}];
+const COM_AEROPORTOS={'RIO DE JANEIRO':{icao:'SBJR',nome:'Jacarepaguá'},'MARICA':{icao:'SBMI',nome:'Maricá'},'MACAE':{icao:'SBME',nome:'Macaé'},'FAROL DE SAO TOME':{icao:'SBFS',nome:'Farol de São Thomé'}};
+const COM_CODIGOS={'BRAVA STAR':'NS45','AMARALINA STAR':'NS43','LAGUNA STAR':'NS44','ALPHA STAR':'SS83','TIDAL ACTION':'NS63','LONE STAR':'SS79','GOLD STAR':'SS73'};
+const COM_FEMININOS=['ELISA','STHEFANY','LUCIANI','GRAZIELLY','ANA JULIA','RAYSSA','MILLENA','GABRIELLY','KIELCE'];
+let comDataAtual=null,comItens=[];
+function comAeroporto(loc){return COM_AEROPORTOS[normalizarTextoMedicao(loc)]||null}
+function comHora(v){
+ const s=String(v||''),m=s.match(/(\d{1,2})\s*[h:.]\s*(\d{2})/i);
+ if(m)return m[1].padStart(2,'0')+':'+m[2];
+ const n=s.match(/^\s*(\d{1,2})\s*h\s*$/i);
+ return n?n[1].padStart(2,'0')+':00':'';
+}
+function comNomeProprio(s){return String(s||'').trim().toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase())}
+function comSaudacao(){const h=new Date().getHours();return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}
+function comMontarEmail(x,ordinal){
+ const codigo=COM_CODIGOS[normalizarTextoMedicao(x.unidade)]||'',ap=comAeroporto(x.localidade),hora=comHora(x.voo||x.checkin||'');
+ const unidade=String(x.unidade||'').trim().toUpperCase();
+ const assunto=`${ordinal?ordinal+'º- ':''}${unidade}${codigo?` (${codigo})`:''} ${fmtData(x.data)}${ap?` (${ap.icao})`:''}${hora?` (${hora})`:''}`;
+ const nome=comNomeProprio(x.preposto),fem=COM_FEMININOS.includes(normalizarTextoMedicao(x.preposto));
+ const local=ap?ap.nome:(x.pontoAtendimento||x.localidade||'—');
+ const corpo=`${comSaudacao()} Prezados,\n\nInformo que ${fem?'a':'o'} agente ${nome||'—'} acompanhará a Troca de Turma no Aeroporto de ${local}.\n${nome||'—'}: ${x.telefone||'—'}`;
+ const falta=[];
+ if(!codigo)falta.push('código da unidade');
+ if(!ap)falta.push('aeroporto desta localidade');
+ if(!hora)falta.push('horário do voo');
+ if(!x.preposto)falta.push('preposto');
+ if(!x.telefone)falta.push('telefone do preposto');
+ return {assunto,corpo,falta};
+}
+function comListaDoDia(clienteId,data){
+ const todos=getProgramacoes().filter(x=>normalizarTextoMedicao(x.empresa)===clienteId&&ehAeroportoProg(x.tipo)&&x.data===data&&x.status!=='Cancelado');
+ const grupos={};
+ todos.forEach(x=>{const k=normalizarTextoMedicao(x.unidade);(grupos[k]=grupos[k]||[]).push(x)});
+ const out=[];
+ Object.values(grupos).forEach(g=>{
+  g.sort((a,b)=>comHora(a.voo||a.checkin).localeCompare(comHora(b.voo||b.checkin)));
+  g.forEach((x,i)=>out.push({x,ordinal:g.length>1?i+1:0}));
+ });
+ const ordem=PROG_UNIDADES[clienteId]||[];
+ const pos=x=>{const i=ordem.indexOf(String(x.unidade||'').trim().toUpperCase());return i<0?99:i};
+ out.sort((a,b)=>pos(a.x)-pos(b.x)||a.ordinal-b.ordinal);
+ return out;
+}
+function comDataAmanha(){const d=new Date();d.setDate(d.getDate()+1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function emailsComunicacao(){
+ state.page='emailsComunicacao';
+ const cards=COM_CLIENTES.map(c=>`<button class="tile" onclick="emailsComunicacaoCliente('${c.id}')"><span class="arrow">↗</span><div class="ico">${c.ico}</div><h3>${esc(c.nome)}</h3><p>${esc(c.desc)}</p></button>`).join('');
+ shell(`${pageTitle('E-mails de comunicação','Escolha o cliente para preparar os e-mails de comunicação')}<div class="grid">${cards}</div>`);
+}
+function emailsComunicacaoCliente(clienteId,data){
+ state.page='emailsComunicacaoCliente';
+ const cli=COM_CLIENTES.find(c=>c.id===clienteId);if(!cli)return emailsComunicacao();
+ data=data||comDataAtual||comDataAmanha();comDataAtual=data;
+ const lista=comListaDoDia(clienteId,data);
+ comItens=lista.map(({x,ordinal})=>comMontarEmail(x,ordinal));
+ const cards=comItens.map((m,i)=>`<div class="panel" style="margin-top:12px"><div style="font-weight:800;font-size:16px;overflow-wrap:anywhere">${esc(m.assunto)}</div><pre style="white-space:pre-wrap;font-family:inherit;font-size:14px;line-height:1.5;margin:10px 0">${esc(m.corpo)}</pre>${m.falta.length?`<div class="notice warning" style="margin:0 0 10px">Falta preencher: ${esc(m.falta.join(', '))}.</div>`:''}<div class="toolbar" style="margin:0"><button class="btn primary" onclick="comEnviar(${i})">Enviar pelo Outlook</button><button class="btn secondary" onclick="comCopiar(${i})">Copiar texto</button></div></div>`).join('');
+ const vazio=`<div class="panel" style="margin-top:12px"><p class="muted" style="margin:0">Nenhum atendimento de aeroporto da ${esc(cli.nome)} programado para ${fmtData(data)}.</p></div>`;
+ shell(`${pageTitle('E-mails de comunicação · '+cli.nome,'Selecione a data dos atendimentos e abra o rascunho de cada unidade no Outlook')}<div class="panel"><div class="form-grid"><div class="field"><label>Data dos atendimentos</label><input type="date" value="${esc(data)}" onchange="emailsComunicacaoCliente('${clienteId}',this.value)"></div></div><div class="toolbar" style="margin:0"><button class="btn secondary small" onclick="emailsComunicacaoCliente('${clienteId}','${hojeISO()}')">Hoje</button><button class="btn secondary small" onclick="emailsComunicacaoCliente('${clienteId}','${comDataAmanha()}')">Amanhã</button></div></div><div class="notice" style="margin-top:12px">Os destinatários você preenche direto no Outlook.</div>${lista.length?cards:vazio}`);
+}
+function comMailto(m){
+ const enc=encodeURIComponent;
+ return 'mailto:?subject='+enc(m.assunto)+'&body='+enc(m.corpo.replace(/\n/g,'\r\n'));
+}
+function comEnviar(i){const m=comItens[i];if(!m)return;window.location.href=comMailto(m)}
+function comCopiar(i){
+ const m=comItens[i];if(!m)return;
+ const texto='Assunto: '+m.assunto+'\n\n'+m.corpo;
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(texto).then(()=>alert('Texto copiado.')).catch(()=>alert(texto));
+ else alert(texto);
+}
+
 /* ===== Histórico de navegação: "Voltar" retorna sempre para a tela anterior ===== */
 const NAV={stack:[],depth:0,orig:{}};
 function navSafeArgs(a){try{return JSON.parse(JSON.stringify(a))}catch(e){return a.slice()}}
 (function(){
-  const paginas=['home','report','openReportForm','ocr','admin','profile','plantonistas','plantonistaEmpresa','escalasEquipes','escalaEquipeLocal','programacao','novoAtendimento','verProgramacaoDia','historicoProgramacao','relatorioMensal','medicoes','abrirMedicao','abrirImportacaoWhatsApp','lembretes','mmsQuality','solicitacoes','novaSolicitacao'];
+  const paginas=['home','report','openReportForm','ocr','admin','profile','plantonistas','plantonistaEmpresa','escalasEquipes','escalaEquipeLocal','programacao','novoAtendimento','verProgramacaoDia','historicoProgramacao','relatorioMensal','medicoes','abrirMedicao','abrirImportacaoWhatsApp','lembretes','mmsQuality','solicitacoes','novaSolicitacao','emailsComunicacao','emailsComunicacaoCliente'];
   const transitorias=['novoAtendimento','novaSolicitacao']; /* formulários: não voltam como "tela anterior" depois de salvar/cancelar */
   paginas.forEach(nome=>{
     const orig=window[nome];if(typeof orig!=='function')return;
