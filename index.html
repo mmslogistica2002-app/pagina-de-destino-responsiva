@@ -273,6 +273,9 @@ body.dark-mode .topbar{background:rgba(14,24,39,.9);backdrop-filter:blur(18px)}b
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 
 
+/* ===== Popup do histórico de edições ===== */
+.hist-overlay{position:fixed;inset:0;background:rgba(5,12,24,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
+.hist-box{width:100%;max-width:640px;max-height:85vh;overflow:auto}
 /* ===== Cartões de programação: título + status na mesma linha, detalhes empilhados, borda por status ===== */
 .prog-compact-card{border-radius:16px;overflow:hidden}
 .prog-compact-card>summary{display:flex!important;align-items:center;gap:10px;padding:18px 20px!important}
@@ -536,7 +539,7 @@ function copyOCR(){let t=document.getElementById('ocrResult').value;navigator.cl
 async function shareOCR(){let t=document.getElementById('ocrResult').value;if(navigator.share){try{await navigator.share({text:t})}catch(e){}}else copyOCR()}
 function clearOCR(){state.ocrImage=null;state.ocrText='';state.ocrCrop=null;cropRect=null;cropImageObj=null;document.getElementById('ocrResult').value='';document.getElementById('ocrPreview').src='';document.getElementById('ocrPreview').classList.add('hidden');document.getElementById('ocrStatus').textContent=''}
 function isProgramacaoEditor(){return !!(state.user&&state.user.status==='approved'&&(['admin','coordinator'].includes(state.user.role)||state.user.permissions?.programacao===true))}
-function exigirEditorProgramacao(){if(!isProgramacaoEditor()){alert('Apenas o administrador ou um colaborador expressamente autorizado pode incluir ou editar programações.');return false;}return true;}
+function exigirEditorProgramacao(loc){if(!isProgramacaoEditor()){alert('Apenas o administrador ou um colaborador expressamente autorizado pode incluir ou editar programações.');return false;}if(loc&&!podeEditarLocalidadeProg(loc)){alert('Você não tem autorização para editar programações de '+loc+'.\nSuas regiões autorizadas: '+regioesAutorizadasProgTexto()+'.');return false;}return true;}
 async function admin(){
  if(!isCoordinator()){alert('Acesso restrito à coordenação MMS.');return home();}
  shell(`${pageTitle('Administração de usuários','Gerencie usuários e permissões pelo Supabase')}<div class="panel"><p class="muted">Carregando usuários...</p></div>`);
@@ -544,7 +547,7 @@ async function admin(){
  if(error){shell(`${pageTitle('Administração de usuários','Gerencie usuários e permissões')}<div class="notice danger">Não foi possível consultar os perfis: ${esc(error.message)}</div>`);return;}
  window._mmsAdminUsers=users||[];
  const pending=users.filter(u=>u.status==='pending').length;
- shell(`${pageTitle('Administração de usuários','Gerencie usuários e permissões pelo Supabase')}<div class="grid" style="margin-bottom:16px"><div class="panel"><div class="eyebrow">Cadastros</div><h2>${users.length}</h2><span class="muted">Usuários cadastrados no banco MMS</span></div><div class="panel"><div class="eyebrow">Aguardando aprovação</div><h2>${pending}</h2><span class="muted">Solicitações pendentes</span></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Colaborador</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Ações</th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.name||'—')}</td><td>${esc(u.email)}</td><td>${u.role==='admin'?'Administrador':u.role==='coordinator'?'Coordenação':'Colaborador'}</td><td><span class="pill ${u.status}">${u.status==='approved'?'Aprovado':u.status==='pending'?'Pendente':'Bloqueado'}</span></td><td>${u.id===state.user.id?'Conta atual':`${u.status==='pending'?`<button class="btn primary small" onclick="userAction('${esc(u.id)}','approved')">Aprovar</button> <button class="btn danger small" onclick="userAction('${esc(u.id)}','blocked')">Bloquear</button>`:u.status==='approved'?`<button class="btn danger small" onclick="userAction('${esc(u.id)}','blocked')">Bloquear</button>`:`<button class="btn secondary small" onclick="userAction('${esc(u.id)}','approved')">Reativar</button>`} ${u.status==='approved'&&u.role!=='admin'?`<button class="btn ${u.permissions?.programacao?'primary':'outline'} small" onclick="togglePermissaoProgramacao('${esc(u.id)}')">${u.permissions?.programacao?'Retirar edição da programação':'Autorizar edição da programação'}</button> <button class="btn ${u.permissions?.quality?'primary':'outline'} small" onclick="togglePermissaoQuality('${esc(u.id)}')">${u.permissions?.quality?'Retirar acesso ao MMS Quality':'Autorizar acesso ao MMS Quality'}</button>`:''}`}</td></tr>`).join('')}</tbody></table></div></div><div class="notice" style="margin-top:16px">Os usuários e permissões desta tela são lidos e atualizados no Supabase. A autenticação é centralizada; os módulos operacionais ainda serão migrados do armazenamento local em uma próxima etapa.</div>`);
+ shell(`${pageTitle('Administração de usuários','Gerencie usuários e permissões pelo Supabase')}<div class="grid" style="margin-bottom:16px"><div class="panel"><div class="eyebrow">Cadastros</div><h2>${users.length}</h2><span class="muted">Usuários cadastrados no banco MMS</span></div><div class="panel"><div class="eyebrow">Aguardando aprovação</div><h2>${pending}</h2><span class="muted">Solicitações pendentes</span></div></div><div id="permProgBox"></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Colaborador</th><th>E-mail</th><th>Perfil</th><th>Status</th><th>Ações</th></tr></thead><tbody>${users.map(u=>`<tr><td>${esc(u.name||'—')}</td><td>${esc(u.email)}</td><td>${u.role==='admin'?'Administrador':u.role==='coordinator'?'Coordenação':'Colaborador'}</td><td><span class="pill ${u.status}">${u.status==='approved'?'Aprovado':u.status==='pending'?'Pendente':'Bloqueado'}</span></td><td>${u.id===state.user.id?'Conta atual':`${u.status==='pending'?`<button class="btn primary small" onclick="userAction('${esc(u.id)}','approved')">Aprovar</button> <button class="btn danger small" onclick="userAction('${esc(u.id)}','blocked')">Bloquear</button>`:u.status==='approved'?`<button class="btn danger small" onclick="userAction('${esc(u.id)}','blocked')">Bloquear</button>`:`<button class="btn secondary small" onclick="userAction('${esc(u.id)}','approved')">Reativar</button>`} ${u.status==='approved'&&u.role!=='admin'?`${u.permissions?.programacao?`<button class="btn primary small" onclick="abrirPermissaoProgramacao('${esc(u.id)}')">Editar regiões</button> <button class="btn outline small" onclick="togglePermissaoProgramacao('${esc(u.id)}')">Retirar edição da programação</button><div class="muted" style="font-size:12px;margin-top:6px">Programação: ${esc(resumoLocaisPermProg(u.permissions))}</div>`:`<button class="btn outline small" onclick="abrirPermissaoProgramacao('${esc(u.id)}')">Autorizar edição da programação</button>`} <button class="btn ${u.permissions?.quality?'primary':'outline'} small" onclick="togglePermissaoQuality('${esc(u.id)}')">${u.permissions?.quality?'Retirar acesso ao MMS Quality':'Autorizar acesso ao MMS Quality'}</button>`:''}`}</td></tr>`).join('')}</tbody></table></div></div><div class="notice" style="margin-top:16px">Os usuários e permissões desta tela são lidos e atualizados no Supabase. As permissões de edição são individuais por localidade; a validação definitiva e o histórico de auditoria dependem da aplicação da migração SQL correspondente no Supabase.</div>`);
 }
 async function userAction(id,status){
  if(!isCoordinator())return alert('Acesso restrito à coordenação MMS.');
@@ -555,7 +558,7 @@ async function userAction(id,status){
 async function togglePermissaoProgramacao(id){
  if(!isCoordinator())return alert('Somente a coordenação MMS pode conceder permissões.');
  const u=(window._mmsAdminUsers||[]).find(x=>x.id===id);if(!u||u.role==='admin'||u.status!=='approved')return;
- const permissions={...(u.permissions||{}),programacao:!u.permissions?.programacao};
+ const permissions={...(u.permissions||{}),programacao:!u.permissions?.programacao};if(!permissions.programacao)delete permissions.programacaoLocais;
  const {error}=await mmsSupabase.from('mms_profiles').update({permissions}).eq('id',id);
  if(error)return alert('Não foi possível atualizar a permissão: '+error.message);
  await admin();
@@ -989,6 +992,7 @@ function getProgramacoes(){
 }
 
 function salvarProgramacoes(lista){
+ if(progBloqueiaAlteracao(lista))return false;
  const anteriores=mmsProgramacoesCache||[];
  const idsNovos=new Set((lista||[]).map(x=>String(x.id)));
  const removidos=anteriores.filter(x=>!idsNovos.has(String(x.id))).map(x=>String(x.id));
@@ -1006,7 +1010,8 @@ function salvarProgramacoes(lista){
   });
  }
  saveDB(d);
- const linhas=snapshot.map(mmsProgramacaoParaLinha);
+ const mapaAnterior=new Map(anteriores.map(x=>[String(x.id),JSON.stringify(mmsProgramacaoParaLinha(x))]));
+ const linhas=snapshot.map(mmsProgramacaoParaLinha).filter(row=>mapaAnterior.get(String(row.id))!==JSON.stringify(row));
  mmsProgramacoesSyncPromise=mmsProgramacoesSyncPromise.then(async()=>{
   if(!mmsSupabase||!state.user?.id)throw new Error('Sessão ou conexão Supabase indisponível.');
   if(linhas.length){
@@ -1043,7 +1048,7 @@ function persistirSemAtendimentoSupabase(data,localidade,marcar){
  return !getProgramacoes().some(x=>x.data===data&&x.localidade===localidade&&x.status!=='Cancelado');
 }
 function definirNaoHaAtendimentoProg(data,localidade,marcar){
- if(!exigirEditorProgramacao())return;
+ if(!exigirEditorProgramacao(localidade))return;
  const existe=getProgramacoes().some(x=>x.data===data&&x.localidade===localidade&&x.status!=='Cancelado');
  const contexto=capturarContextoProgramacao();
  if(marcar&&existe){alert('Existe atendimento ativo nesta localidade. Cancele ou remova os atendimentos antes de marcar “Não há atendimento”.');return voltarContextoProgramacao(contexto,data)}
@@ -1083,6 +1088,7 @@ function novoAtendimento(id=''){
  state.programacaoRetorno=capturarContextoProgramacao();
  let x=id?getProgramacoes().find(a=>a.id===id):null;
  if(id&&!x)return programacao();
+ if(x&&!exigirEditorProgramacao(x.localidade))return programacao();
  let tipo=x?tipoCanonicoProg(x.tipo):'aeroporto',cfg=PROG_TIPOS[tipo]||PROG_TIPOS.aeroporto;
  let telefonePreposto=telefoneCadastradoPreposto(x?.localidade||'',x?.preposto||'',x?.telefone||'');
  let campos=`<div class="field" id="pa_triagem_wrap"><label>Triagem</label><input id="pa_triagem" value="${esc(x?.triagem||'')}" placeholder="Horário ou informação da triagem"></div><div class="field" id="pa_checkin_wrap"><label>Check-in</label><input id="pa_checkin" value="${esc(x?.checkin||'')}" placeholder="Check-in"></div><div class="field" id="pa_voo_wrap"><label>Voo</label><input id="pa_voo" value="${esc(x?.voo||'')}" placeholder="Voo"></div><div class="field" id="pa_atendimento_wrap"><label>Atendimento</label><input id="pa_atendimento" value="${esc(x?.atendimento||'')}" placeholder="Horário do atendimento"></div>`;
@@ -1090,7 +1096,7 @@ function novoAtendimento(id=''){
  const saidaDOFInicial=x?.saidaDOF||(empresaTfmcDofProg(x?.empresa)?(x?.saida||''):'');
  const hotelTFMCInicial=x?.hotelTFMC||'',saidaTFMCInicial=x?.saidaTFMC||'';
  const camposHotel=`<div class="field" id="pa_hotel_regular_wrap"><label>Ponto de início</label><input id="pa_hotel" value="${esc(x?.hotel||'')}"></div><div class="field" id="pa_saida_regular_wrap"><label>Saída</label><input id="pa_saida" value="${esc(x?.saida||'')}" placeholder="Ex.: 05h30"></div><div class="field" id="pa_hotel_dof_wrap"><label>DOF - Ponto de início</label><input id="pa_hotelDOF" value="${esc(hotelDOFInicial)}" placeholder="Ponto de início da DOF"></div><div class="field" id="pa_saida_dof_wrap"><label>Saída DOF</label><input id="pa_saidaDOF" value="${esc(saidaDOFInicial)}" placeholder="Horário de saída da DOF"></div><div class="field" id="pa_hotel_tfmc_wrap"><label>TFMC - Ponto de início</label><input id="pa_hotelTFMC" value="${esc(hotelTFMCInicial)}" placeholder="Ponto de início da TFMC"></div><div class="field" id="pa_saida_tfmc_wrap"><label>Saída TFMC</label><input id="pa_saidaTFMC" value="${esc(saidaTFMCInicial)}" placeholder="Horário de saída da TFMC"></div>`;
- shell(`${pageTitle(x?'Editar atendimento':'Novo atendimento',x?'Atualize as informações da operação':'Selecione o tipo de atendimento e preencha os dados')}<div class="panel"><form id="progForm" onsubmit="salvarAtendimento(event)"><input type="hidden" id="pa_id" value="${esc(x?.id||'')}"><div class="form-grid"><div class="field"><label>Tipo de atendimento *</label><select id="pa_tipo" required onchange="trocarTipoProg()">${Object.entries(PROG_TIPOS).map(([k,v])=>`<option value="${k}" ${tipo===k?'selected':''}>${v.nome}</option>`).join('')}</select></div><div class="field"><label>Data *</label><input id="pa_data" type="date" required value="${esc(x?.data||hojeISO())}"></div><div class="field"><label>Empresa</label><select id="pa_empresa" onchange="atualizarEmpresaProg(true)">${opcoesEmpresaProg(x?.empresa||'')}</select></div><div class="field"><label>Localidade *</label><select id="pa_localidade" required onchange="atualizarPrepostosProg()"><option value="">Selecione...</option>${PROG_LOCAIS.map(l=>`<option value="${esc(l)}" ${x?.localidade===l?'selected':''}>${esc(l)}</option>`).join('')}</select></div><div class="field"><label>Ponto de atendimento</label><input id="pa_pontoAtendimento" value="${esc(x?.pontoAtendimento||'')}" placeholder="Ex.: Aeroporto de Jacarepaguá ou Estaleiro Camorim"></div><div class="field"><label>Unidade / Embarcação</label><select id="pa_unidade">${opcoesUnidadeProg(x?.empresa||'',x?.unidade||'')}</select></div>${camposHotel}${campos}<div class="field"><label>Preposto</label><select id="pa_preposto" onchange="preencherTelefonePrepostoProg()">${opcoesPrepostoProg(x?.localidade||'',x?.preposto||'',telefonePreposto)}</select></div><div class="field" id="pa_prepostoOutroWrap" style="display:none"><label>Nome do preposto (Outros) *</label><input id="pa_prepostoOutro" placeholder="Digite o nome"></div><div class="field"><label>Telefone</label><input id="pa_telefone" value="${esc(telefonePreposto)}" placeholder="Preenchido automaticamente pelo preposto" readonly></div><div class="field"><label>Status do atendimento *</label><select id="pa_status" class="status-select ${progStatusClass(x?.status==='Confirmado'?'Confirmado':'Pendente')}" required onchange="this.className='status-select '+progStatusClass(this.value)">${PROG_STATUS.map(st=>`<option ${((x?.status==='Confirmado'?'Confirmado':'Pendente'))===st?'selected':''}>${st}</option>`).join('')}</select></div><div class="field full"><label>Observações</label><textarea id="pa_obs">${esc(x?.observacoes||'')}</textarea></div></div><div class="toolbar"><button class="btn primary" type="submit">${x?'Salvar alterações':'Salvar atendimento'}</button><button class="btn secondary" type="button" onclick="cancelarEdicaoProgramacao()">Cancelar</button></div></form></div>`);
+ shell(`${pageTitle(x?'Editar atendimento':'Novo atendimento',x?'Atualize as informações da operação':'Selecione o tipo de atendimento e preencha os dados')}<div class="panel"><form id="progForm" onsubmit="salvarAtendimento(event)"><input type="hidden" id="pa_id" value="${esc(x?.id||'')}"><div class="form-grid"><div class="field"><label>Tipo de atendimento *</label><select id="pa_tipo" required onchange="trocarTipoProg()">${Object.entries(PROG_TIPOS).map(([k,v])=>`<option value="${k}" ${tipo===k?'selected':''}>${v.nome}</option>`).join('')}</select></div><div class="field"><label>Data *</label><input id="pa_data" type="date" required value="${esc(x?.data||hojeISO())}"></div><div class="field"><label>Empresa</label><select id="pa_empresa" onchange="atualizarEmpresaProg(true)">${opcoesEmpresaProg(x?.empresa||'')}</select></div><div class="field"><label>Localidade *</label><select id="pa_localidade" required onchange="atualizarPrepostosProg()"><option value="">Selecione...</option>${PROG_LOCAIS.filter(l=>podeEditarLocalidadeProg(l)||x?.localidade===l).map(l=>`<option value="${esc(l)}" ${x?.localidade===l?'selected':''}>${esc(l)}</option>`).join('')}</select></div><div class="field"><label>Ponto de atendimento</label><input id="pa_pontoAtendimento" value="${esc(x?.pontoAtendimento||'')}" placeholder="Ex.: Aeroporto de Jacarepaguá ou Estaleiro Camorim"></div><div class="field"><label>Unidade / Embarcação</label><select id="pa_unidade">${opcoesUnidadeProg(x?.empresa||'',x?.unidade||'')}</select></div>${camposHotel}${campos}<div class="field"><label>Preposto</label><select id="pa_preposto" onchange="preencherTelefonePrepostoProg()">${opcoesPrepostoProg(x?.localidade||'',x?.preposto||'',telefonePreposto)}</select></div><div class="field" id="pa_prepostoOutroWrap" style="display:none"><label>Nome do preposto (Outros) *</label><input id="pa_prepostoOutro" placeholder="Digite o nome"></div><div class="field"><label>Telefone</label><input id="pa_telefone" value="${esc(telefonePreposto)}" placeholder="Preenchido automaticamente pelo preposto" readonly></div><div class="field"><label>Status do atendimento *</label><select id="pa_status" class="status-select ${progStatusClass(x?.status==='Confirmado'?'Confirmado':'Pendente')}" required onchange="this.className='status-select '+progStatusClass(this.value)">${PROG_STATUS.map(st=>`<option ${((x?.status==='Confirmado'?'Confirmado':'Pendente'))===st?'selected':''}>${st}</option>`).join('')}</select></div><div class="field full"><label>Observações</label><textarea id="pa_obs">${esc(x?.observacoes||'')}</textarea></div></div><div class="toolbar"><button class="btn primary" type="submit">${x?'Salvar alterações':'Salvar atendimento'}</button><button class="btn secondary" type="button" onclick="cancelarEdicaoProgramacao()">Cancelar</button></div></form></div>`);
  if(x?.preposto&&!localizarPrepostoProg(x?.localidade||'',x.preposto)){const pre=document.getElementById('pa_preposto');if(pre)pre.value='__OUTROS__';const nome=document.getElementById('pa_prepostoOutro');if(nome)nome.value=x.preposto;}
  preencherTelefonePrepostoProg();
  atualizarCamposEmpresaProg(x?.empresa||'');
@@ -1132,8 +1138,9 @@ function salvarAtendimento(e){
  camposDinamicosAtendimentoProg(tipo,empresa).forEach(([k])=>item[k]=document.getElementById('pa_'+k)?.value.trim()||'');
  if(tipo!=='aeroporto')item.triagem='';
  if(tipo==='aeroporto'&&!constellationAeroporto)item.triagem='';
- if(ant){item.historico.push({em:new Date().toISOString(),por:state.user.name,acao:'Registro editado',statusAnterior:ant.status,statusNovo:item.status});lista=lista.map(a=>a.id===id?item:a)}
- else{item.historico.push({em:new Date().toISOString(),por:state.user.name,acao:'Registro criado',statusNovo:item.status});lista.push(item)}
+ if(!exigirEditorProgramacao(item.localidade)||(ant&&!exigirEditorProgramacao(ant.localidade)))return;
+ if(ant){item.historico.push({em:new Date().toISOString(),por:state.user.name,acao:'Registro editado',porId:state.user.id,statusAnterior:ant.status,statusNovo:item.status,alteracoes:alteracoesProg(ant,item)});lista=lista.map(a=>a.id===id?item:a)}
+ else{item.historico.push({em:new Date().toISOString(),por:state.user.name,acao:'Registro criado',porId:state.user.id,statusNovo:item.status});lista.push(item)}
  salvarProgramacoes(lista);alert(ant?'Atendimento atualizado.':'Atendimento cadastrado.');const contexto=state.programacaoRetorno;voltarContextoProgramacao(contexto,item.data)
 }
 function detalhesProg(x,mostrarCabecalho=true){
@@ -1153,7 +1160,7 @@ function detalhesProg(x,mostrarCabecalho=true){
  <div class="prog-detail-line"><b>Preposto:</b> ${esc(x.preposto||'—')}</div>
  <div class="prog-detail-line"><b>Telefone:</b> ${esc(x.telefone||'—')}</div>
  ${x.observacoes?`<div class="prog-detail-line"><b>Observações:</b> ${esc(x.observacoes)}</div>`:''}
- </div>${isProgramacaoEditor()?`<div class="toolbar"><button class="btn secondary small" onclick="novoAtendimento('${x.id}')">Editar</button><button class="btn outline small" onclick="alterarStatusProg('${x.id}')">Alterar status</button><button class="btn danger small" onclick="excluirAtendimento('${x.id}')">Excluir</button></div>`:''}`;
+ ${isProgramacaoEditor()?ultimaEdicaoProgHtml(x):''}</div>${isProgramacaoEditor()?`<div class="toolbar">${podeEditarLocalidadeProg(x.localidade)?`<button class="btn secondary small" onclick="novoAtendimento('${x.id}')">Editar</button><button class="btn outline small" onclick="alterarStatusProg('${x.id}')">Alterar status</button><button class="btn danger small" onclick="excluirAtendimento('${x.id}')">Excluir</button>`:''}<button class="btn outline small" onclick="historicoAtendimentoProg('${x.id}')">Histórico</button></div>`:''}`;
 }
 function resumoCompactoProg(x){
  const empresa=String(x.empresa||'Empresa não informada').trim(),unidade=String(x.unidade||'Unidade não informada').trim();
@@ -1171,9 +1178,9 @@ function ordenarProgramacoesLocalidadeProg(itens){
  return lista.sort((a,b)=>ordemHorarioProg(a).localeCompare(ordemHorarioProg(b),'pt-BR',{numeric:true}));
 }
 function salvarOrdemProgramacoesLocalidade(grupo){const mapa=new Map(grupo.map((x,i)=>[x.id,i]));const lista=getProgramacoes().map(x=>mapa.has(x.id)?{...x,ordemLocalidade:mapa.get(x.id)}:x);salvarProgramacoes(lista)}
-function moverAtendimentoProg(id,direcao){if(!exigirEditorProgramacao())return;const contexto=capturarContextoProgramacao();const registro=getProgramacoes().find(x=>x.id===id);if(!registro)return;let grupo=ordenarProgramacoesLocalidadeProg(getProgramacoes().filter(x=>x.data===registro.data&&x.localidade===registro.localidade));const atual=grupo.findIndex(x=>x.id===id),destino=atual+Number(direcao);if(destino<0||destino>=grupo.length)return;[grupo[atual],grupo[destino]]=[grupo[destino],grupo[atual]];salvarOrdemProgramacoesLocalidade(grupo);voltarContextoProgramacao(contexto,registro.data)}
-function reordenarAtendimentoProg(idOrigem,idAlvo){if(!exigirEditorProgramacao())return;if(!idOrigem||idOrigem===idAlvo)return;const contexto=capturarContextoProgramacao();const lista=getProgramacoes(),origem=lista.find(x=>x.id===idOrigem),alvo=lista.find(x=>x.id===idAlvo);if(!origem||!alvo)return;if(origem.data!==alvo.data||origem.localidade!==alvo.localidade)return alert('Só é possível reordenar atendimentos da mesma data e localidade.');let grupo=ordenarProgramacoesLocalidadeProg(lista.filter(x=>x.data===origem.data&&x.localidade===origem.localidade));const de=grupo.findIndex(x=>x.id===idOrigem);grupo.splice(de,1);const para=grupo.findIndex(x=>x.id===idAlvo);grupo.splice(para,0,origem);salvarOrdemProgramacoesLocalidade(grupo);voltarContextoProgramacao(contexto,origem.data)}
-function iniciarArrastoProg(ev,id){if(!isProgramacaoEditor()){ev.preventDefault();return}ev.dataTransfer.setData('text/plain',id);ev.dataTransfer.effectAllowed='move';ev.currentTarget.classList.add('is-dragging')}
+function moverAtendimentoProg(id,direcao){if(!exigirEditorProgramacao())return;const contexto=capturarContextoProgramacao();const registro=getProgramacoes().find(x=>x.id===id);if(!registro)return;if(!exigirEditorProgramacao(registro.localidade))return;let grupo=ordenarProgramacoesLocalidadeProg(getProgramacoes().filter(x=>x.data===registro.data&&x.localidade===registro.localidade));const atual=grupo.findIndex(x=>x.id===id),destino=atual+Number(direcao);if(destino<0||destino>=grupo.length)return;[grupo[atual],grupo[destino]]=[grupo[destino],grupo[atual]];salvarOrdemProgramacoesLocalidade(grupo);voltarContextoProgramacao(contexto,registro.data)}
+function reordenarAtendimentoProg(idOrigem,idAlvo){if(!exigirEditorProgramacao())return;if(!idOrigem||idOrigem===idAlvo)return;const contexto=capturarContextoProgramacao();const lista=getProgramacoes(),origem=lista.find(x=>x.id===idOrigem),alvo=lista.find(x=>x.id===idAlvo);if(!origem||!alvo)return;if(!exigirEditorProgramacao(origem.localidade))return;if(origem.data!==alvo.data||origem.localidade!==alvo.localidade)return alert('Só é possível reordenar atendimentos da mesma data e localidade.');let grupo=ordenarProgramacoesLocalidadeProg(lista.filter(x=>x.data===origem.data&&x.localidade===origem.localidade));const de=grupo.findIndex(x=>x.id===idOrigem);grupo.splice(de,1);const para=grupo.findIndex(x=>x.id===idAlvo);grupo.splice(para,0,origem);salvarOrdemProgramacoesLocalidade(grupo);voltarContextoProgramacao(contexto,origem.data)}
+function iniciarArrastoProg(ev,id){const regProg=getProgramacoes().find(a=>a.id===id);if(!isProgramacaoEditor()||(regProg&&!podeEditarLocalidadeProg(regProg.localidade))){ev.preventDefault();return}ev.dataTransfer.setData('text/plain',id);ev.dataTransfer.effectAllowed='move';ev.currentTarget.classList.add('is-dragging')}
 function finalizarArrastoProg(ev){ev.currentTarget.classList.remove('is-dragging')}
 function soltarArrastoProg(ev,idAlvo){ev.preventDefault();const origem=ev.dataTransfer.getData('text/plain');reordenarAtendimentoProg(origem,idAlvo)}
 function verProgramacaoDia(data=hojeISO(),opcoesRestauracao=null){
@@ -1181,9 +1188,9 @@ function verProgramacaoDia(data=hojeISO(),opcoesRestauracao=null){
  let locais=[...PROG_LOCAIS,...[...new Set(lista.map(x=>x.localidade).filter(Boolean))].filter(l=>!PROG_LOCAIS.includes(l))];
  let blocos=locais.map(loc=>{
   let arr=ordenarProgramacoesLocalidadeProg(lista.filter(x=>x.localidade===loc));
-  let semAtendimento=naoHaAtendimentoProg(data,loc),temAtivo=arr.some(x=>x.status!=='Cancelado');
-  let controle=`<label class="prog-no-attendance"><input type="checkbox" ${semAtendimento?'checked':''} ${(!podeEditar||temAtivo)?'disabled':''} onchange="definirNaoHaAtendimentoProg('${esc(data)}','${esc(loc)}',this.checked)"><span>Não há atendimento</span></label>`;
-  let conteudo=arr.length?`<div class="prog-records-stack">${arr.map((x,i)=>`<details class="panel prog-compact-card prog-border-${x.status==='Confirmado'?'confirmed':'pending'}" data-prog-id="${esc(x.id)}" ${podeEditar?`ondragover="event.preventDefault()" ondrop="soltarArrastoProg(event,'${esc(x.id)}')"`:''}><summary><div class="prog-compact-text"><div class="prog-card-head"><span class="prog-card-main-title">${resumoCompactoProg(x).split('</strong>')[0].replace('<strong class="prog-card-title">','')}</span><span class="prog-compact-badges"><span class="pill status-programado">Agendado</span><span class="pill ${progStatusClass(x.status==='Confirmado'?'Confirmado':'Pendente')}">${esc(x.status==='Confirmado'?'Confirmado':'Pendente')}</span></span></div><div class="prog-card-details">${resumoCompactoProg(x).split('</strong>')[1]}</div></div>${podeEditar?`<span class="prog-order-controls"><button type="button" class="prog-order-btn" title="Mover para cima" aria-label="Mover atendimento para cima" ${i===0?'disabled':''} onclick="event.preventDefault();event.stopPropagation();moverAtendimentoProg('${esc(x.id)}',-1)">↑</button><button type="button" class="prog-order-btn" title="Mover para baixo" aria-label="Mover atendimento para baixo" ${i===arr.length-1?'disabled':''} onclick="event.preventDefault();event.stopPropagation();moverAtendimentoProg('${esc(x.id)}',1)">↓</button><span class="prog-drag-handle" draggable="true" title="Arraste este ícone para reordenar" ondragstart="iniciarArrastoProg(event,'${esc(x.id)}')" ondragend="finalizarArrastoProg(event)">⠿</span></span>`:''}<button type="button" class="prog-copy-btn" title="Copiar somente este atendimento, com telefone do preposto" aria-label="Copiar atendimento" onclick="event.preventDefault();event.stopPropagation();copiarAtendimentoIndividualProg('${esc(x.id)}')">C</button></summary><div class="prog-expanded-content">${detalhesProg(x,false)}</div></details>`).join('')}</div>${podeEditar?'<p class="prog-order-hint">Use as setas para subir ou descer um atendimento, ou arraste o ícone ⠿ para mudar a ordem nesta localidade.</p>':''}`:(semAtendimento?'<p class="prog-no-attendance-message">Não há atendimento.</p>':'<p class="muted">Nenhum atendimento cadastrado.</p>');
+  let podeLoc=podeEditarLocalidadeProg(loc),semAtendimento=naoHaAtendimentoProg(data,loc),temAtivo=arr.some(x=>x.status!=='Cancelado');
+  let controle=`<label class="prog-no-attendance"><input type="checkbox" ${semAtendimento?'checked':''} ${(!podeLoc||temAtivo)?'disabled':''} onchange="definirNaoHaAtendimentoProg('${esc(data)}','${esc(loc)}',this.checked)"><span>Não há atendimento</span></label>`;
+  let conteudo=arr.length?`<div class="prog-records-stack">${arr.map((x,i)=>`<details class="panel prog-compact-card prog-border-${x.status==='Confirmado'?'confirmed':'pending'}" data-prog-id="${esc(x.id)}" ${podeLoc?`ondragover="event.preventDefault()" ondrop="soltarArrastoProg(event,'${esc(x.id)}')"`:''}><summary><div class="prog-compact-text"><div class="prog-card-head"><span class="prog-card-main-title">${resumoCompactoProg(x).split('</strong>')[0].replace('<strong class="prog-card-title">','')}</span><span class="prog-compact-badges"><span class="pill status-programado">Agendado</span><span class="pill ${progStatusClass(x.status==='Confirmado'?'Confirmado':'Pendente')}">${esc(x.status==='Confirmado'?'Confirmado':'Pendente')}</span></span></div><div class="prog-card-details">${resumoCompactoProg(x).split('</strong>')[1]}</div></div>${podeLoc?`<span class="prog-order-controls"><button type="button" class="prog-order-btn" title="Mover para cima" aria-label="Mover atendimento para cima" ${i===0?'disabled':''} onclick="event.preventDefault();event.stopPropagation();moverAtendimentoProg('${esc(x.id)}',-1)">↑</button><button type="button" class="prog-order-btn" title="Mover para baixo" aria-label="Mover atendimento para baixo" ${i===arr.length-1?'disabled':''} onclick="event.preventDefault();event.stopPropagation();moverAtendimentoProg('${esc(x.id)}',1)">↓</button><span class="prog-drag-handle" draggable="true" title="Arraste este ícone para reordenar" ondragstart="iniciarArrastoProg(event,'${esc(x.id)}')" ondragend="finalizarArrastoProg(event)">⠿</span></span>`:''}<button type="button" class="prog-copy-btn" title="Copiar somente este atendimento, com telefone do preposto" aria-label="Copiar atendimento" onclick="event.preventDefault();event.stopPropagation();copiarAtendimentoIndividualProg('${esc(x.id)}')">C</button></summary><div class="prog-expanded-content">${detalhesProg(x,false)}</div></details>`).join('')}</div>${podeEditar?'<p class="prog-order-hint">Use as setas para subir ou descer um atendimento, ou arraste o ícone ⠿ para mudar a ordem nesta localidade.</p>':''}`:(semAtendimento?'<p class="prog-no-attendance-message">Não há atendimento.</p>':'<p class="muted">Nenhum atendimento cadastrado.</p>');
   return `<section class="prog-local-section" style="margin:18px 0"><div class="section-head"><div><h2>${esc(loc)}</h2><p>${arr.length} atendimento(s)</p></div></div>${controle}${conteudo}</section>`;
  }).join('');
  shell(`${pageTitle('Programação por data','Atendimentos agrupados automaticamente por localidade')}<div class="panel"><div class="form-grid"><div class="field"><label>Data da programação</label><input type="date" id="progDia" value="${esc(data)}" onchange="verProgramacaoDia(this.value)"></div></div><div class="toolbar">${podeEditar?`<button class="btn primary" onclick="novoAtendimento()">+ Novo atendimento</button>`:''}<button class="btn secondary" onclick="compartilharProg('${esc(data)}')">Copiar texto / WhatsApp</button><button class="btn outline" onclick="imprimirProg('${esc(data)}')">Gerar PDF / Imprimir</button></div></div>${blocos}`);
@@ -1256,8 +1263,8 @@ function executarCompartilhamentoProg(){
 async function copiarProgramacaoWhatsApp(texto,mensagem='Programação formatada copiada. Agora é só colar no WhatsApp.'){try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(texto);alert(mensagem);return}}catch(e){}let ta=document.createElement('textarea');ta.value=texto;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();if(ok)alert(mensagem);else prompt('Copie o conteúdo abaixo:',texto)}
 function compartilharProg(data){abrirSelecaoCompartilhamento('whatsapp',data)}
 function imprimirProg(data){abrirSelecaoCompartilhamento('pdf',data)}
-function alterarStatusProg(id){if(!exigirEditorProgramacao())return;const contexto=capturarContextoProgramacao();let x=getProgramacoes().find(a=>a.id===id);if(!x)return;let st=prompt('Novo status:\n'+PROG_STATUS.join(' / '),x.status);if(!st)return;if(!PROG_STATUS.includes(st))return alert('Status inválido.');let lista=getProgramacoes().map(a=>a.id===id?{...a,status:st,atualizadoEm:new Date().toISOString(),historico:[...(a.historico||[]),{em:new Date().toISOString(),por:state.user.name,acao:'Status alterado',statusAnterior:a.status,statusNovo:st}]}:a);salvarProgramacoes(lista);voltarContextoProgramacao(contexto,x.data)}
-function excluirAtendimento(id){if(!exigirEditorProgramacao())return;const contexto=capturarContextoProgramacao();const registro=getProgramacoes().find(x=>x.id===id);if(!registro)return;if(!confirm('Excluir este atendimento?'))return;salvarProgramacoes(getProgramacoes().filter(x=>x.id!==id));voltarContextoProgramacao(contexto,registro.data)}
+function alterarStatusProg(id){if(!exigirEditorProgramacao())return;const contexto=capturarContextoProgramacao();let x=getProgramacoes().find(a=>a.id===id);if(!x)return;if(!exigirEditorProgramacao(x.localidade))return;let st=prompt('Novo status:\n'+PROG_STATUS.join(' / '),x.status);if(!st)return;if(!PROG_STATUS.includes(st))return alert('Status inválido.');let lista=getProgramacoes().map(a=>a.id===id?{...a,status:st,atualizadoEm:new Date().toISOString(),historico:[...(a.historico||[]),{em:new Date().toISOString(),por:state.user.name,acao:'Status alterado',statusAnterior:a.status,statusNovo:st}]}:a);salvarProgramacoes(lista);voltarContextoProgramacao(contexto,x.data)}
+function excluirAtendimento(id){if(!exigirEditorProgramacao())return;const contexto=capturarContextoProgramacao();const registro=getProgramacoes().find(x=>x.id===id);if(!registro)return;if(!exigirEditorProgramacao(registro.localidade))return;if(!confirm('Excluir este atendimento?'))return;salvarProgramacoes(getProgramacoes().filter(x=>x.id!==id));voltarContextoProgramacao(contexto,registro.data)}
 function historicoProgramacao(contexto=null){let lista=getProgramacoes().slice().sort((a,b)=>(b.data||'').localeCompare(a.data||''));const f=contexto?.filters||{};shell(`${pageTitle('Histórico de programações','Consulte e edite atendimentos cadastrados')}<div class="panel"><div class="form-grid"><div class="field"><label>Empresa</label><input id="histEmpresa" placeholder="Filtrar empresa" value="${esc(f.empresa||'')}" oninput="filtrarHistoricoProg()"></div><div class="field"><label>Localidade</label><select id="histLocal" onchange="filtrarHistoricoProg()"><option value="">Todas</option>${PROG_LOCAIS.map(l=>`<option ${f.local===l?'selected':''}>${l}</option>`).join('')}</select></div><div class="field"><label>Ponto de atendimento</label><input id="histPonto" placeholder="Filtrar aeroporto, porto, estaleiro..." value="${esc(f.ponto||'')}" oninput="filtrarHistoricoProg()"></div><div class="field"><label>Status</label><select id="histStatus" onchange="filtrarHistoricoProg()"><option value="">Todos</option>${PROG_STATUS.map(s=>`<option ${f.status===s?'selected':''}>${s}</option>`).join('')}</select></div><div class="field"><label>Mês</label><input type="month" id="histMes" value="${esc(f.mes||'')}" onchange="filtrarHistoricoProg()"></div></div></div><div id="histResultados" style="margin-top:16px">${lista.map(x=>`<article class="panel" style="margin-bottom:12px">${detalhesProg(x)}</article>`).join('')||'<div class="panel muted">Nenhum atendimento cadastrado.</div>'}</div>`);if(contexto){filtrarHistoricoProg();restaurarScrollProgramacao(contexto.scrollY||0,[])} }
 function filtrarHistoricoProg(){let emp=(document.getElementById('histEmpresa').value||'').toLowerCase(),loc=document.getElementById('histLocal').value,ponto=(document.getElementById('histPonto').value||'').toLowerCase(),st=document.getElementById('histStatus').value,mes=document.getElementById('histMes').value;let arr=getProgramacoes().filter(x=>(!emp||x.empresa.toLowerCase().includes(emp))&&(!loc||x.localidade===loc)&&(!ponto||(x.pontoAtendimento||'').toLowerCase().includes(ponto))&&(!st||x.status===st)&&(!mes||x.data.startsWith(mes))).sort((a,b)=>b.data.localeCompare(a.data));document.getElementById('histResultados').innerHTML=arr.map(x=>`<article class="panel" style="margin-bottom:12px">${detalhesProg(x)}</article>`).join('')||'<div class="panel muted">Nenhum resultado encontrado.</div>'}
 function relatorioMensal(){let mes=hojeISO().slice(0,7);shell(`${pageTitle('Relatório mensal','Consolide atendimentos por empresa, localidade e tipo')}<div class="panel"><div class="form-grid"><div class="field"><label>Mês de referência</label><input type="month" id="relMes" value="${mes}"></div><div class="field"><label>Empresa (opcional)</label><input id="relEmpresa" placeholder="Todas as empresas"></div><div class="field"><label>Localidade</label><select id="relLocal"><option value="">Todas</option>${PROG_LOCAIS.map(l=>`<option>${l}</option>`).join('')}</select></div><div class="field"><label>Ponto de atendimento</label><input id="relPonto" placeholder="Aeroporto, porto, estaleiro..."></div><div class="field"><label>Status</label><select id="relStatus"><option value="">Todos</option>${PROG_STATUS.map(st=>`<option>${st}</option>`).join('')}</select></div></div><div class="toolbar"><button class="btn primary" onclick="gerarRelatorioMensal()">Gerar relatório</button></div></div><div id="relResultado"></div>`)}
@@ -2002,6 +2009,101 @@ function comCopiar(i){
  const texto='Assunto: '+m.assunto+'\n\n'+m.corpo;
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(texto).then(()=>alert('Texto copiado.')).catch(()=>alert(texto));
  else alert(texto);
+}
+
+/* ===== PROGRAMAÇÃO: autorização por região e histórico de edições ===== */
+/* permissions.programacaoLocais = lista de localidades autorizadas; ausente = todas as regiões (compatível com autorizações antigas) */
+function permissaoLocaisProg(){
+ const u=state.user;
+ if(!u||u.status!=='approved')return [];
+ if(['admin','coordinator'].includes(u.role))return null;
+ if(u.permissions?.programacao!==true)return [];
+ const l=u.permissions?.programacaoLocais;
+ // Sem lista explícita, nenhuma localidade fica liberada.
+ return Array.isArray(l)?l:[];
+}
+function podeEditarLocalidadeProg(loc){const p=permissaoLocaisProg();return p===null||p.includes(loc)}
+function regioesAutorizadasProgTexto(){const p=permissaoLocaisProg();return p===null?'todas as regiões':(p.length?p.join(', '):'nenhuma região')}
+function progBloqueiaAlteracao(lista){
+ if(!state.user||permissaoLocaisProg()===null)return false;
+ const prev=new Map((getProgramacoes()||[]).map(x=>[String(x.id),x]));
+ const ign=['atualizadoEm','historico','_atualizadoPor'];
+ const sig=x=>JSON.stringify(Object.keys(x).filter(k=>!ign.includes(k)).sort().map(k=>[k,x[k]]));
+ const afetadas=new Set(),ids=new Set();
+ (lista||[]).forEach(x=>{
+  ids.add(String(x.id));
+  const a=prev.get(String(x.id));
+  if(!a||sig(a)!==sig(x)){if(x.localidade)afetadas.add(x.localidade);if(a&&a.localidade)afetadas.add(a.localidade)}
+ });
+ prev.forEach((a,id)=>{if(!ids.has(id)&&a.localidade)afetadas.add(a.localidade)});
+ const proib=[...afetadas].filter(l=>!podeEditarLocalidadeProg(l));
+ if(!proib.length)return false;
+ alert('Alteração bloqueada: você não tem autorização para editar programações de '+proib.join(', ')+'.\nSuas regiões autorizadas: '+regioesAutorizadasProgTexto()+'.');
+ return true;
+}
+const CAMPOS_HIST_PROG={data:'Data',empresa:'Empresa',localidade:'Localidade',pontoAtendimento:'Ponto de atendimento',unidade:'Unidade',hotel:'Ponto de início',saida:'Saída',hotelDOF:'DOF - Ponto de início',saidaDOF:'DOF - Saída',hotelTFMC:'TFMC - Ponto de início',saidaTFMC:'TFMC - Saída',triagem:'Triagem',checkin:'Check-in',voo:'Voo',atendimento:'AT',preposto:'Preposto',telefone:'Telefone',status:'Status',observacoes:'Observações'};
+function alteracoesProg(ant,novo){
+ const cut=v=>{v=String(v??'');return v.length>120?v.slice(0,117)+'...':v};
+ return Object.entries(CAMPOS_HIST_PROG).map(([k,l])=>({campo:l,de:cut(ant?.[k]),para:cut(novo?.[k])})).filter(a=>a.de!==a.para);
+}
+function fmtDataHoraProg(iso){const d=new Date(iso);return isNaN(d)?'—':d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}
+function ultimaEdicaoProgHtml(x){
+ const h=Array.isArray(x.historico)?x.historico:[],u=h[h.length-1];
+ if(u)return `<div class="prog-detail-line"><b>Última edição:</b> ${esc(u.por||'—')} · ${fmtDataHoraProg(u.em)}</div>`;
+ return x.atualizadoEm?`<div class="prog-detail-line"><b>Última edição:</b> ${fmtDataHoraProg(x.atualizadoEm)}</div>`:'';
+}
+function fecharHistoricoProg(){const o=document.getElementById('histProgOverlay');if(o)o.remove()}
+async function historicoAtendimentoProg(id){
+ if(!isProgramacaoEditor())return;
+ const x=getProgramacoes().find(a=>a.id===id);if(!x)return;
+ fecharHistoricoProg();
+ const o=document.createElement('div');o.id='histProgOverlay';o.className='hist-overlay';
+ o.onclick=ev=>{if(ev.target===o)fecharHistoricoProg()};
+ o.innerHTML=`<div class="panel hist-box"><div class="eyebrow">Histórico de edições</div><h3 style="margin:6px 0 2px">${esc(x.unidade||x.empresa||x.tipoNome||'Atendimento')}</h3><div class="muted" style="font-size:12px;margin-bottom:8px">${esc(x.localidade||'')} · ${fmtData(x.data)}</div><p class="muted">Carregando histórico...</p></div>`;
+ document.body.appendChild(o);
+ let registros=[];
+ try{
+  if(mmsSupabase){
+   const {data,error}=await mmsSupabase.from('mms_programacao_auditoria').select('acao,actor_name,created_at,old_data,new_data').eq('programacao_id',String(id)).order('created_at',{ascending:false}).limit(100);
+   if(error)throw error;registros=data||[];
+  }
+ }catch(err){console.warn('Histórico de auditoria indisponível:',err)}
+ if(!registros.length)registros=(Array.isArray(x.historico)?x.historico:[]).slice().reverse().map(e=>({acao:e.acao||'Alteração',actor_name:e.por||'—',created_at:e.em,old_data:null,new_data:null,_legacy:e}));
+ const linha=(t,a,b)=>`<div style="font-size:13px;margin-top:3px"><b>${esc(t)}:</b> ${a!==undefined?`${esc(a||'—')} → `:''}${esc(b||'—')}</div>`;
+ const itens=registros.length?registros.map(e=>{
+  let det='';
+  if(e._legacy){
+   const h=e._legacy;
+   if(Array.isArray(h.alteracoes)&&h.alteracoes.length)det=h.alteracoes.map(a=>linha(a.campo,a.de,a.para)).join('');
+   else if(h.statusAnterior!==undefined&&h.statusNovo!==undefined&&h.statusAnterior!==h.statusNovo)det=linha('Status',h.statusAnterior,h.statusNovo);
+   else if(h.acao==='Registro criado'&&h.statusNovo)det=linha('Status inicial',undefined,h.statusNovo);
+  }else{
+   const a=e.old_data||{},b=e.new_data||{};
+   det=Object.entries(CAMPOS_HIST_PROG).filter(([k])=>JSON.stringify(a[k]??null)!==JSON.stringify(b[k]??null)).map(([k,l])=>linha(l,a[k],b[k])).join('');
+  }
+  return `<div style="padding:10px 0;border-bottom:0.5px solid var(--line)"><div style="font-weight:700">${esc(e.acao||'Alteração')}</div><div class="muted" style="font-size:12px">${esc(e.actor_name||'—')} · ${fmtDataHoraProg(e.created_at)}</div>${det||'<div class="muted" style="font-size:12px;margin-top:3px">Registro de alteração sem diferença de campos disponível.</div>'}</div>`;
+ }).join(''):'<p class="muted">Ainda não há edições registradas para este atendimento.</p>';
+ const box=o.querySelector('.hist-box');
+ if(box)box.innerHTML=`<div class="eyebrow">Histórico de edições</div><h3 style="margin:6px 0 2px">${esc(x.unidade||x.empresa||x.tipoNome||'Atendimento')}</h3><div class="muted" style="font-size:12px;margin-bottom:8px">${esc(x.localidade||'')} · ${fmtData(x.data)}</div>${itens}<div class="toolbar" style="margin-top:14px"><button class="btn secondary" onclick="fecharHistoricoProg()">Fechar</button></div>`;
+}
+function resumoLocaisPermProg(p){return Array.isArray(p?.programacaoLocais)&&p.programacaoLocais.length?p.programacaoLocais.join(', '):'nenhuma região'}
+function abrirPermissaoProgramacao(id){
+ if(!isCoordinator())return alert('Somente a coordenação MMS pode conceder permissões.');
+ const u=(window._mmsAdminUsers||[]).find(x=>x.id===id);if(!u||u.role==='admin'||u.status!=='approved')return;
+ const atual=u.permissions?.programacao===true&&Array.isArray(u.permissions.programacaoLocais)?u.permissions.programacaoLocais:[];
+ const box=document.getElementById('permProgBox');if(!box)return;
+ box.innerHTML=`<div class="panel" style="margin-bottom:16px"><div class="eyebrow">Autorização de edição da programação</div><h3 style="margin:6px 0 4px">${esc(u.name||u.email)}</h3><p class="muted" style="margin:0 0 12px">Marque as regiões que esta pessoa poderá criar, editar, reordenar e excluir. Nas demais regiões ela só visualiza.</p><div style="display:flex;flex-wrap:wrap;gap:8px 18px;margin-bottom:12px">${PROG_LOCAIS.map(l=>`<label style="display:flex;align-items:center;gap:6px"><input type="checkbox" name="permLoc" value="${esc(l)}" ${atual.includes(l)?'checked':''}> ${esc(l)}</label>`).join('')}</div><div class="toolbar" style="margin:0"><button class="btn secondary small" type="button" onclick="document.querySelectorAll('[name=permLoc]').forEach(c=>c.checked=true)">Marcar todas</button><button class="btn secondary small" type="button" onclick="document.querySelectorAll('[name=permLoc]').forEach(c=>c.checked=false)">Limpar</button><button class="btn primary" onclick="salvarPermissaoProgramacao('${esc(id)}')">Salvar autorização</button><button class="btn outline" onclick="document.getElementById('permProgBox').innerHTML=''">Cancelar</button></div></div>`;
+ box.scrollIntoView({behavior:'smooth',block:'start'});
+}
+async function salvarPermissaoProgramacao(id){
+ if(!isCoordinator())return alert('Somente a coordenação MMS pode conceder permissões.');
+ const u=(window._mmsAdminUsers||[]).find(x=>x.id===id);if(!u||u.role==='admin'||u.status!=='approved')return;
+ const sel=[...document.querySelectorAll('[name=permLoc]:checked')].map(c=>c.value);
+ if(!sel.length)return alert('Selecione ao menos uma região, ou use "Retirar edição da programação".');
+ const permissions={...(u.permissions||{}),programacao:true,programacaoLocais:sel};
+ const {error}=await mmsSupabase.from('mms_profiles').update({permissions}).eq('id',id);
+ if(error)return alert('Não foi possível atualizar a permissão: '+error.message);
+ await admin();
 }
 
 /* ===== Histórico de navegação: "Voltar" retorna sempre para a tela anterior ===== */
